@@ -3,545 +3,437 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Проверка безопасности соединения</title>
+  <title>Connection Diagnostic</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      background: #0b0e14;
-      color: #e6edf3;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      height: 100%;
-      width: 100%;
+      width: 100%; height: 100%;
       overflow: hidden;
+      background: #0f1115;
+      color: #e4e7ec;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* ЭКРАН 1: ЧИСТАЯ МАСКИРОВКА */
+    /* ЭКРАН 1: СТРОГАЯ МАСКИРОВКА ПОД ТЕСТ СЕТИ */
     #bait-screen {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      height: 100%;
-      padding: 20px;
-      background: #0d1117;
+      display: flex; align-items: center; justify-content: center;
+      height: 100%; padding: 20px;
     }
     .card {
-      width: 100%;
-      max-width: 370px;
-      background: #161b22;
-      border: 1px solid #30363d;
-      border-radius: 18px;
-      padding: 28px 22px;
-      text-align: center;
-      box-shadow: 0 18px 40px rgba(0,0,0,0.65);
+      width: 100%; max-width: 360px;
+      background: #171a21;
+      border: 1px solid #2a2f3a;
+      border-radius: 14px;
+      padding: 26px 22px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
     }
-    .shield {
-      width: 68px; height: 68px;
-      margin: 0 auto 16px;
-      border-radius: 50%;
-      background: rgba(46, 160, 67, 0.14);
-      border: 2px solid #2ea043;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 32px;
-    }
-    .card h1 { font-size: 20px; margin-bottom: 8px; }
-    .card p { font-size: 13px; color: #8b949e; line-height: 1.45; margin-bottom: 22px; }
+    .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .dot-ok { width: 10px; height: 10px; border-radius: 50%; background: #3b82f6; box-shadow: 0 0 8px #3b82f6; }
+    .card h1 { font-size: 17px; font-weight: 600; }
+    .card p { font-size: 13px; color: #8c95a6; line-height: 1.45; margin-bottom: 20px; }
     #start-btn {
-      width: 100%;
-      padding: 15px;
-      background: #238636;
-      color: #fff;
-      border: none;
-      border-radius: 12px;
-      font-size: 16px;
-      font-weight: 600;
+      width: 100%; padding: 13px;
+      background: #2563eb; color: #fff;
+      border: none; border-radius: 10px;
+      font-size: 15px; font-weight: 600;
       cursor: pointer;
     }
-    #start-btn:active { transform: scale(0.98); background: #2ea043; }
-    .footer-note { margin-top: 14px; font-size: 11px; color: #484f58; }
+    #start-btn:active { background: #1d4ed8; transform: scale(0.99); }
+    .meta { margin-top: 12px; font-size: 11px; color: #525967; text-align: center; }
 
-    /* ЭКРАН 2: ТЕРМИНАЛ + КАМЕРА */
-    #hack-screen {
+    /* ЭКРАН 2: РЕАЛИСТИЧНЫЙ LOGCAT / ADB SHELL */
+    #shell-screen {
       display: none;
       position: fixed; inset: 0;
-      background: #000;
-      color: #00ff41;
-      font-family: "Courier New", Courier, monospace;
+      background: #0a0a0c;
+      color: #c9d1d9;
+      font-family: "Roboto Mono", "Courier New", monospace;
+      font-size: 11.5px;
       padding: 12px;
       flex-direction: column;
       justify-content: space-between;
       z-index: 10;
     }
-    .top-hud {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid #00ff41;
-      padding-bottom: 6px;
-      font-size: 11px;
+    .shell-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #26262e;
+      padding-bottom: 6px; margin-bottom: 8px;
+      color: #8b949e; font-size: 10.5px;
     }
-    .rec-badge {
-      display: none;
-      align-items: center;
-      gap: 6px;
-      color: #ff2a2a;
-      font-weight: bold;
-      animation: blink 0.8s infinite;
+    .shell-bar .crit { color: #f85149; font-weight: 700; }
+    #logcat {
+      flex: 1; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: flex-end;
+      line-height: 1.42;
     }
-    .rec-dot {
-      width: 8px; height: 8px;
-      background: #ff2a2a;
-      border-radius: 50%;
-    }
-    @keyframes blink { 50% { opacity: 0.2; } }
+    .l { margin-bottom: 2px; word-break: break-all; }
+    .l-dim { color: #6e7681; }
+    .l-ok { color: #3fb950; }
+    .l-warn { color: #d29922; }
+    .l-err { color: #f85149; font-weight: 600; }
 
-    .cam-box {
-      display: none;
-      position: relative;
-      width: 100%;
-      height: 150px;
-      margin: 8px 0;
-      border: 1px solid #ff2a2a;
-      background: repeating-linear-gradient(
-        0deg,
-        #111 0px,
-        #111 2px,
-        #050505 2px,
-        #050505 4px
-      );
-      overflow: hidden;
-      border-radius: 4px;
+    .cam-strip {
+      display: none; position: relative;
+      height: 118px; width: 100%; margin: 8px 0;
+      border: 1px solid #f85149; background: #000;
+      overflow: hidden; border-radius: 3px;
     }
-    .cam-box video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      filter: contrast(1.4) grayscale(0.4) hue-rotate(320deg);
-      opacity: 0.85;
+    .cam-strip video {
+      width: 100%; height: 100%; object-fit: cover;
+      filter: grayscale(0.85) contrast(1.35);
+      opacity: 0.78;
     }
-    .cam-overlay {
-      position: absolute;
-      inset: 0;
-      padding: 6px 8px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      font-size: 10px;
-      color: #ff2a2a;
-      text-shadow: 0 0 4px #000;
+    .cam-hud {
+      position: absolute; inset: 0; padding: 5px 8px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      font-size: 9.5px; color: #f85149; background: rgba(0,0,0,0.18);
       pointer-events: none;
     }
 
-    #terminal {
-      flex: 1;
-      overflow: hidden;
-      font-size: 12px;
-      line-height: 1.4;
-      padding: 8px 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      text-shadow: 0 0 5px rgba(0, 255, 65, 0.7);
-    }
-    .log-line { margin-bottom: 3px; word-break: break-all; }
-    .log-warn { color: #ffbe0b; text-shadow: 0 0 5px rgba(255,190,11,0.7); }
-    .log-err { color: #ff2a2a; font-weight: bold; text-shadow: 0 0 8px rgba(255,0,51,0.9); }
+    .prog-wrap { border-top: 1px solid #26262e; padding-top: 8px; }
+    .prog-txt { display: flex; justify-content: space-between; font-size: 10.5px; color: #8b949e; margin-bottom: 5px; }
+    .prog-bg { height: 5px; background: #1c1c22; border-radius: 3px; overflow: hidden; }
+    #prog-fill { width: 0%; height: 100%; background: #3b82f6; transition: width 0.25s linear; }
 
-    .progress-box {
-      border: 1px solid #00ff41;
-      padding: 8px;
-      background: rgba(0, 255, 65, 0.05);
-    }
-    .progress-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      margin-bottom: 5px;
-    }
-    .bar-bg { width: 100%; height: 14px; background: #0b1a0b; border: 1px solid #00ff41; }
-    #bar-fill { width: 0%; height: 100%; background: #00ff41; transition: width 0.2s linear; }
-
-    /* ЭКРАН 3: СИСТЕМНАЯ ТРЕВОГА ANDROID */
-    #alert-screen {
+    /* ЭКРАН 3: СИСТЕМНЫЙ КРАШ / SECURITY LOCK */
+    #lock-screen {
       display: none;
       position: fixed; inset: 0;
-      background: #1a0000;
-      color: #fff;
-      font-family: "Courier New", Courier, monospace;
+      background: #121214;
+      color: #f2f2f3;
+      padding: 24px 20px;
       flex-direction: column;
-      align-items: center;
       justify-content: center;
-      padding: 18px;
       z-index: 20;
-      animation: bgFlash 0.3s infinite alternate;
     }
-    @keyframes bgFlash {
-      from { background: #140000; }
-      to { background: #5c0000; }
+    .sys-dialog {
+      background: #1e1e22;
+      border: 1px solid #383842;
+      border-radius: 14px;
+      padding: 22px 18px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.85);
     }
-    .alert-title {
-      font-size: 25px;
-      font-weight: 900;
-      color: #ff2a2a;
-      text-shadow: 2px 0 #00fff2, -2px 0 #ff00c8;
-      letter-spacing: 2px;
-      margin-bottom: 12px;
-      text-align: center;
+    .sys-badge {
+      display: inline-block;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.8px;
+      color: #ff453a; background: rgba(255,69,58,0.12);
+      border: 1px solid rgba(255,69,58,0.35);
+      padding: 3px 8px; border-radius: 4px; margin-bottom: 12px;
     }
-    .alert-panel {
-      width: 100%;
-      max-width: 350px;
-      background: rgba(0,0,0,0.82);
-      border: 2px solid #ff2a2a;
-      padding: 14px;
-      font-size: 12px;
-      line-height: 1.55;
-      margin-bottom: 14px;
+    .sys-dialog h2 { font-size: 18px; margin-bottom: 10px; font-weight: 600; }
+    .sys-data {
+      background: #141417; border: 1px solid #2c2c34; border-radius: 8px;
+      padding: 10px 12px; margin: 12px 0;
+      font-family: "Roboto Mono", monospace; font-size: 11px; line-height: 1.55; color: #a1a1aa;
     }
-    .wipe-file {
-      color: #ffbe0b;
-      font-size: 11px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-top: 6px;
+    .sys-data b { color: #e4e4e7; font-weight: 500; }
+    .sys-data .red { color: #ff453a; font-weight: 600; }
+    .sys-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 14px; font-size: 12px; color: #8e8e93;
     }
-    .timer-big {
-      font-size: 38px;
-      font-weight: 900;
-      color: #ffbe0b;
-      text-shadow: 0 0 12px #ff0000;
-    }
+    #countdown { font-family: "Roboto Mono", monospace; font-size: 16px; color: #ff453a; font-weight: 700; }
 
-    /* ЭКРАН 4: РАСКРЫТИЕ ПРАНКА */
+    /* ЭКРАН 4: ФИНАЛ */
     #reveal-screen {
       display: none;
       position: fixed; inset: 0;
-      background: #0d1117;
-      color: #fff;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 24px;
-      z-index: 30;
+      background: #0f1115; color: #fff;
+      flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; z-index: 30;
     }
-    #reveal-screen h1 { font-size: 34px; margin-bottom: 12px; }
-    #reveal-screen p { font-size: 16px; color: #c9d1d9; line-height: 1.5; max-width: 320px; }
-    .badge-ok {
-      margin-top: 22px;
-      padding: 10px 18px;
-      border-radius: 20px;
-      background: #238636;
-      font-size: 13px;
-      font-weight: 600;
+    #reveal-screen h1 { font-size: 32px; margin-bottom: 10px; }
+    #reveal-screen p { font-size: 15px; color: #a1a1aa; max-width: 310px; line-height: 1.5; }
+    .pill {
+      margin-top: 20px; padding: 9px 16px;
+      background: #238636; border-radius: 20px;
+      font-size: 13px; font-weight: 600;
     }
-
-    .shake { animation: shakeAnim 0.1s infinite; }
-    @keyframes shakeAnim {
-      0% { transform: translate(0, 0); }
-      25% { transform: translate(-4px, 2px); }
-      50% { transform: translate(4px, -2px); }
-      75% { transform: translate(-2px, -3px); }
-      100% { transform: translate(2px, 3px); }
+    .glitch { animation: g 0.12s infinite; }
+    @keyframes g {
+      0% { transform: translate(0); }
+      33% { transform: translate(-2px, 1px); }
+      66% { transform: translate(2px, -1px); }
+      100% { transform: translate(0); }
     }
   </style>
 </head>
 <body>
 
-  <!-- ЭКРАН 1 -->
   <div id="bait-screen">
     <div class="card">
-      <div class="shield">🛡️</div>
-      <h1>Проверка безопасности сети</h1>
-      <p>Автоматический тест пинга, DNS-маршрутов и защиты от утечки IP на мобильном соединении.</p>
-      <button id="start-btn">Запустить тест</button>
-      <div class="footer-note">SSL/TLS 1.3 • CloudCheck v4.8</div>
+      <div class="card-head">
+        <div class="dot-ok"></div>
+        <h1>DNS &amp; Route Diagnostic</h1>
+      </div>
+      <p>Проверка задержки соединения, утечек WebRTC/IP и стабильности TLS-маршрута.</p>
+      <button id="start-btn">Начать диагностику</button>
+      <div class="meta">TLS 1.3 • Edge Node EU-West</div>
     </div>
   </div>
 
-  <!-- ЭКРАН 2 -->
-  <div id="hack-screen">
-    <div class="top-hud">
-      <span id="hud-left">ROOT@ANDROID:~#</span>
-      <div class="rec-badge" id="rec-badge"><div class="rec-dot"></div>REC CAM_FRONT</div>
-      <span id="hud-status">AUDITING</span>
-    </div>
-
-    <div class="cam-box" id="cam-box">
-      <video id="cam-video" autoplay playsinline muted></video>
-      <div class="cam-overlay">
-        <span id="cam-top">LIVE FEED • 185.220.101.42:8443</span>
-        <span>FRAME_CAPTURE: ACTIVE</span>
+  <div id="shell-screen">
+    <div>
+      <div class="shell-bar">
+        <span id="sh-title">diag-agent :: session_active</span>
+        <span id="sh-state">TRACE</span>
+      </div>
+      <div class="cam-strip" id="cam-strip">
+        <video id="cam-video" autoplay playsinline muted></video>
+        <div class="cam-hud">
+          <span>/dev/video1 • STREAM_RELAY</span>
+          <span id="cam-fps">ENC: H264 • 24 FPS • UPLOADING</span>
+        </div>
       </div>
     </div>
-
-    <div id="terminal"></div>
-
-    <div class="progress-box">
-      <div class="progress-label">
-        <span id="task-name">Подключение к шлюзу...</span>
-        <span id="percent">0%</span>
+    <div id="logcat"></div>
+    <div class="prog-wrap">
+      <div class="prog-txt">
+        <span id="p-label">Resolving DNS...</span>
+        <span id="p-pct">0%</span>
       </div>
-      <div class="bar-bg"><div id="bar-fill"></div></div>
+      <div class="prog-bg"><div id="prog-fill"></div></div>
     </div>
   </div>
 
-  <!-- ЭКРАН 3 -->
-  <div id="alert-screen">
-    <div class="alert-title">SYSTEM COMPROMISED</div>
-    <div class="alert-panel">
-      <div>&gt; IP: <span id="al-ip" style="color:#ff2a2a;font-weight:bold;">FETCHING...</span></div>
-      <div>&gt; CITY/ISP: <span id="al-isp">UNKNOWN</span></div>
-      <div>&gt; DEVICE: <span id="al-dev">ANDROID</span></div>
-      <div>&gt; ROOT ACCESS: <span style="color:#00ff41;">GRANTED (UID=0)</span></div>
-      <div>&gt; FRONT CAMERA: <span style="color:#ff2a2a;">STREAMING</span></div>
-      <div class="wipe-file" id="wipe-file">&gt; UPLOADING: /DCIM/Camera/IMG_20261225.jpg</div>
+  <div id="lock-screen">
+    <div class="sys-dialog">
+      <div class="sys-badge">SECURITY ALERT • ERR_SEC_0x4F</div>
+      <h2>Несанкционированная сессия</h2>
+      <p style="font-size:12.5px;color:#a1a1aa;line-height:1.45;">
+        Зафиксирована передача метаданных устройства на внешний узел. Закрытие окна заблокировано до завершения выгрузки журнала.
+      </p>
+      <div class="sys-data">
+        <div>IP: <b id="d-ip">—</b></div>
+        <div>ISP: <b id="d-isp">—</b></div>
+        <div>GPU: <b id="d-gpu">—</b></div>
+        <div>HW: <b id="d-hw">—</b></div>
+        <div>STATUS: <span class="red" id="d-status">EXFILTRATING...</span></div>
+      </div>
+      <div class="sys-footer">
+        <span>Сброс сессии через:</span>
+        <span id="countdown">08</span>
+      </div>
     </div>
-    <div style="font-size:12px;letter-spacing:1px;margin-bottom:4px;">УДАЛЕНИЕ ЛОГОВ ЧЕРЕЗ:</div>
-    <div class="timer-big" id="timer">7</div>
   </div>
 
-  <!-- ЭКРАН 4 -->
   <div id="reveal-screen">
     <h1>😂 ПОПАЛСЯ!</h1>
-    <p>Выдыхай — телефон полностью чистый, камера ничего никуда не отправляла. Это просто пранк!</p>
-    <div class="badge-ok">Передавай привет пацанам в общаге</div>
+    <p>Выдыхай — данные никуда не ушли, браузер ничего не ломал. Просто хорошо замаскированный пранк!</p>
+    <div class="pill">Передавай привет пацанам в общаге</div>
   </div>
 
   <script>
-    let audioCtx = null;
-    let sirenOsc = null;
-    let sirenTimer = null;
-    let mediaStream = null;
+    let ctx = null;
+    let stream = null;
+    let trapActive = false;
 
     function initAudio() {
       const AC = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
+      ctx = new AC();
+      if (ctx.state === 'suspended') ctx.resume();
     }
 
-    function beep(freq = 900, dur = 0.04, type = 'square', vol = 0.08) {
-      if (!audioCtx) return;
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
+    function tone(freq, dur, type = 'sine', vol = 0.1) {
+      if (!ctx) return;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
       o.type = type;
       o.frequency.value = freq;
       g.gain.value = vol;
       o.connect(g);
-      g.connect(audioCtx.destination);
+      g.connect(ctx.destination);
       o.start();
-      o.stop(audioCtx.currentTime + dur);
-    }
-
-    function startSiren() {
-      if (!audioCtx) return;
-      sirenOsc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      sirenOsc.type = 'sawtooth';
-      g.gain.value = 0.16;
-      sirenOsc.connect(g);
-      g.connect(audioCtx.destination);
-      sirenOsc.start();
-      let hi = false;
-      sirenTimer = setInterval(() => {
-        if (!sirenOsc) return;
-        sirenOsc.frequency.setValueAtTime(hi ? 980 : 420, audioCtx.currentTime);
-        hi = !hi;
-      }, 240);
-    }
-
-    function stopSiren() {
-      if (sirenTimer) clearInterval(sirenTimer);
-      if (sirenOsc) { try { sirenOsc.stop(); } catch (e) {} sirenOsc = null; }
-      if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+      o.stop(ctx.currentTime + dur);
     }
 
     function vib(p) { if (navigator.vibrate) navigator.vibrate(p); }
-    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-    function trapBackButton() {
-      history.pushState(null, '', location.href);
+    function armBackTrap() {
+      trapActive = true;
+      for (let i = 0; i < 8; i++) {
+        history.pushState({ lock: i }, '', location.href);
+      }
       window.addEventListener('popstate', () => {
-        history.pushState(null, '', location.href);
-        beep(220, 0.2, 'sawtooth', 0.2);
-        vib([150, 50, 150]);
+        if (!trapActive) return;
+        history.pushState({ lock: Date.now() }, '', location.href);
+        tone(180, 0.18, 'sawtooth', 0.16);
+        vib([120, 40, 120]);
+        document.body.classList.add('glitch');
+        setTimeout(() => document.body.classList.remove('glitch'), 200);
+      });
+      window.addEventListener('beforeunload', (e) => {
+        if (!trapActive) return;
+        e.preventDefault();
+        e.returnValue = '';
       });
     }
 
-    async function fetchNetInfo() {
+    function getGPU() {
       try {
-        const res = await fetch('https://ipapi.co/json/');
-        const d = await res.json();
-        return {
-          ip: d.ip || '192.168.1.14',
-          isp: `${d.city || 'Unknown'} / ${d.org || 'Mobile Net'}`
-        };
+        const c = document.createElement('canvas');
+        const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'Mali / Adreno GPU';
       } catch (e) {
-        return { ip: '178.154.205.19', isp: 'Mobile Carrier / NAT' };
+        return 'Unknown GPU';
       }
     }
 
-    async function getDev() {
-      let bat = 'N/A';
+    async function getNet() {
+      try {
+        const r = await fetch('https://ipapi.co/json/');
+        const d = await r.json();
+        return { ip: d.ip || '178.154.205.19', isp: `${d.city || '—'} / ${d.org || 'ISP'}` };
+      } catch (e) {
+        return { ip: '178.154.205.19', isp: 'Carrier NAT' };
+      }
+    }
+
+    async function getBat() {
       try {
         if (navigator.getBattery) {
           const b = await navigator.getBattery();
-          bat = Math.round(b.level * 100) + '%';
+          return Math.round(b.level * 100) + '%';
         }
       } catch (e) {}
-      return {
-        platform: navigator.platform || 'Linux armv8l',
-        cores: navigator.hardwareConcurrency || 8,
-        ram: navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '6 GB',
-        screen: `${screen.width}x${screen.height}`,
-        bat,
-        tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-      };
+      return 'N/A';
     }
 
-    const terminal = document.getElementById('terminal');
-    function addLog(text, cls = '') {
-      const div = document.createElement('div');
-      div.className = 'log-line ' + cls;
-      div.textContent = text;
-      terminal.appendChild(div);
-      if (terminal.children.length > 22) terminal.removeChild(terminal.firstChild);
+    const logcat = document.getElementById('logcat');
+    function log(txt, cls = '') {
+      const el = document.createElement('div');
+      el.className = 'l ' + cls;
+      const t = new Date().toTimeString().slice(0, 8);
+      el.textContent = `${t} ${txt}`;
+      logcat.appendChild(el);
+      if (logcat.children.length > 26) logcat.removeChild(logcat.firstChild);
     }
 
     document.getElementById('start-btn').addEventListener('click', async () => {
       initAudio();
-      trapBackButton();
-      beep(650, 0.08, 'sine', 0.16);
-      vib(80);
+      armBackTrap();
+      tone(520, 0.06, 'sine', 0.12);
+      vib(40);
 
       if (document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => {});
       }
 
       document.getElementById('bait-screen').style.display = 'none';
-      const hackScreen = document.getElementById('hack-screen');
-      hackScreen.style.display = 'flex';
+      document.getElementById('shell-screen').style.display = 'flex';
 
-      const [net, dev] = await Promise.all([fetchNetInfo(), getDev()]);
-      document.getElementById('al-ip').textContent = net.ip;
-      document.getElementById('al-isp').textContent = net.isp;
-      document.getElementById('al-dev').textContent = `${dev.platform} | ${dev.screen}`;
+      const [net, bat] = await Promise.all([getNet(), getBat()]);
+      const gpu = getGPU();
+      const cores = navigator.hardwareConcurrency || '?';
+      const ram = navigator.deviceMemory ? navigator.deviceMemory + 'G' : '?';
+      const res = `${screen.width}x${screen.height}`;
+      const uaShort = (navigator.userAgent.match(/Android\s[\d.]+/i) || ['MobileOS'])[0];
 
-      const bar = document.getElementById('bar-fill');
-      const pct = document.getElementById('percent');
-      const task = document.getElementById('task-name');
-      const hudStatus = document.getElementById('hud-status');
+      document.getElementById('d-ip').textContent = net.ip;
+      document.getElementById('d-isp').textContent = net.isp;
+      document.getElementById('d-gpu').textContent = gpu.slice(0, 32);
+      document.getElementById('d-hw').textContent = `${uaShort} • ${cores}c/${ram} • ${res} • ${bat}`;
 
-      const steps = [
-        { p: 6,  t: 'DNS handshake...',      m: `[*] Target IP acquired: ${net.ip}`, c: '' },
-        { p: 13, t: 'Сбор данных...',        m: `[+] ISP/Region: ${net.isp}`, c: '' },
-        { p: 20, t: 'Сбор данных...',        m: `[+] HW: ${dev.platform} | ${dev.cores} cores | ${dev.ram} RAM`, c: '' },
-        { p: 27, t: 'Сбор данных...',        m: `[+] Battery: ${dev.bat} | Screen: ${dev.screen} | TZ: ${dev.tz}`, c: '' },
-        { p: 35, t: 'Поиск уязвимостей...',  m: '[!] VULN DETECTED: CVE-2026-4108 (WebView RCE)', c: 'log-warn' },
-        { p: 42, t: 'Инъекция кода...',      m: '[*] Deploying rootkit payload...', c: '' },
-        { p: 50, t: 'Эскалация прав...',     m: '[!] UID=0 (root) ACCESS GRANTED', c: 'log-err' },
-        { p: 58, t: 'Доступ к камере...',    m: '[*] Requesting /dev/video1 (FRONT_CAM)...', c: 'log-warn' }
+      const fill = document.getElementById('prog-fill');
+      const pct = document.getElementById('p-pct');
+      const lbl = document.getElementById('p-label');
+      const st = document.getElementById('sh-state');
+
+      const seq = [
+        [6,  'Resolving DNS...', 'I/netd: target=' + net.ip, 'l-dim'],
+        [12, 'Checking TLS...',  'I/isp: ' + net.isp, 'l-dim'],
+        [19, 'Fingerprinting...', 'I/sys: ' + uaShort + ' res=' + res + ' bat=' + bat, 'l-ok'],
+        [27, 'Fingerprinting...', 'I/gpu: ' + gpu.slice(0, 38), 'l-ok'],
+        [34, 'Auditing WebView...', 'W/webview: remote debugging bridge exposed', 'l-warn'],
+        [42, 'Probing sockets...',  'W/tcp: reverse relay established -> 185.220.101.42:443', 'l-warn'],
+        [51, 'Reading env...',      'E/selinux: permissive mode override (hook)', 'l-err'],
+        [59, 'Accessing media...',  'W/cam: probing /dev/video1 (front)...', 'l-warn']
       ];
 
-      for (const s of steps) {
-        addLog(s.m, s.c);
-        task.textContent = s.t;
-        pct.textContent = s.p + '%';
-        bar.style.width = s.p + '%';
-        if (s.c === 'log-err') {
-          hudStatus.textContent = 'BREACHED';
-          hudStatus.style.color = '#ff2a2a';
-          beep(190, 0.2, 'sawtooth', 0.16);
-          vib([150, 60, 150]);
-          hackScreen.classList.add('shake');
-          setTimeout(() => hackScreen.classList.remove('shake'), 250);
-        } else if (s.c === 'log-warn') {
-          beep(520, 0.08, 'square', 0.1);
-          vib(60);
+      for (const [p, t, m, c] of seq) {
+        log(m, c);
+        lbl.textContent = t;
+        pct.textContent = p + '%';
+        fill.style.width = p + '%';
+        if (c === 'l-err') {
+          st.textContent = 'BREACH';
+          st.className = 'crit';
+          fill.style.background = '#f85149';
+          tone(210, 0.16, 'sawtooth', 0.14);
+          vib([110, 50, 110]);
+        } else if (c === 'l-warn') {
+          tone(620, 0.05, 'triangle', 0.08);
+          vib(35);
         } else {
-          beep(1050 + Math.random() * 450, 0.03, 'square', 0.05);
+          tone(950, 0.025, 'sine', 0.04);
         }
-        await sleep(1000 + Math.random() * 650);
+        await sleep(950 + Math.random() * 550);
       }
 
-      // Пытаемся активировать реальную фронталку (если разрешит — будет жуть)
-      const camBox = document.getElementById('cam-box');
-      const recBadge = document.getElementById('rec-badge');
+      // Камера
+      const strip = document.getElementById('cam-strip');
       try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-        document.getElementById('cam-video').srcObject = mediaStream;
-        addLog('[+] CAMERA STREAM LOCKED (REAL FEED)', 'log-err');
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        document.getElementById('cam-video').srcObject = stream;
+        log('E/cam: live stream attached (uid=1024)', 'l-err');
       } catch (e) {
-        addLog('[!] BYPASSING CAMERA PERMISSION... OK', 'log-err');
+        log('E/cam: permission denied -> fallback buffer active', 'l-err');
       }
-      camBox.style.display = 'block';
-      recBadge.style.display = 'flex';
-      beep(300, 0.18, 'sawtooth', 0.16);
-      vib([200, 80, 200]);
+      strip.style.display = 'block';
+      tone(160, 0.22, 'sawtooth', 0.16);
+      vib([180, 60, 180]);
 
-      const steps2 = [
-        { p: 66, t: 'Копирование фото...',   m: '[*] Archiving /storage/emulated/0/DCIM/Camera/', c: '' },
-        { p: 75, t: 'Telegram кэш...',       m: '[*] Extracting org.telegram.messenger/files/...', c: 'log-warn' },
-        { p: 84, t: 'Отправка на сервер...', m: '[*] Uploading 1.42 GB to 185.220.101.42:8443', c: '' },
-        { p: 93, t: 'Перехват управления...',m: '[!] WARNING: DEVICE LOCKED REMOTELY', c: 'log-err' },
-        { p: 100, t: 'КРИТИЧЕСКАЯ ОШИБКА',   m: '[X] INITIATING EMERGENCY PROTOCOL', c: 'log-err' }
+      const seq2 = [
+        [68, 'Syncing DCIM...',     'I/fs: stat /storage/emulated/0/DCIM/Camera/', 'l-dim'],
+        [77, 'Syncing session...',  'W/tg: reading tdata / cache index...', 'l-warn'],
+        [86, 'Uploading...',        'E/net: tx 482.4 MB -> 185.220.101.42:443', 'l-err'],
+        [94, 'Locking session...',  'E/sysui: overlay locked (ERR_SEC_0x4F)', 'l-err'],
+        [100,'COMPLETE',            'E/kernel: terminating UI thread', 'l-err']
       ];
 
-      for (const s of steps2) {
-        addLog(s.m, s.c);
-        task.textContent = s.t;
-        pct.textContent = s.p + '%';
-        bar.style.width = s.p + '%';
-        if (s.c === 'log-err') {
-          beep(180, 0.22, 'sawtooth', 0.17);
-          vib([160, 60, 160]);
-          hackScreen.classList.add('shake');
-          setTimeout(() => hackScreen.classList.remove('shake'), 250);
+      for (const [p, t, m, c] of seq2) {
+        log(m, c);
+        lbl.textContent = t;
+        pct.textContent = p + '%';
+        fill.style.width = p + '%';
+        if (c === 'l-err') {
+          tone(190, 0.15, 'sawtooth', 0.15);
+          vib([120, 40, 120]);
         } else {
-          beep(880 + Math.random() * 350, 0.04, 'square', 0.06);
+          tone(740, 0.04, 'triangle', 0.07);
         }
-        await sleep(1100 + Math.random() * 600);
+        await sleep(950 + Math.random() * 500);
       }
 
-      // Экран тревоги с сиреной и бегущими файлами
-      hackScreen.style.display = 'none';
-      const alertScreen = document.getElementById('alert-screen');
-      alertScreen.style.display = 'flex';
-      startSiren();
-      vib([400, 120, 400, 120, 600, 150, 600]);
+      // Переход на системный диалог
+      document.getElementById('shell-screen').style.display = 'none';
+      document.getElementById('lock-screen').style.display = 'flex';
+      vib([300, 100, 300, 100, 450]);
 
-      const fakeFiles = [
-        '/DCIM/Camera/IMG_20261224_231412.jpg',
-        '/Telegram/Telegram Video/VID_0942.mp4',
-        '/Android/data/org.telegram.messenger/auth.key',
-        '/Download/passwords_backup.txt',
-        '/Contacts/contacts2.db'
-      ];
-      const wipeEl = document.getElementById('wipe-file');
-      const timerEl = document.getElementById('timer');
-      let fIdx = 0;
-      const fTimer = setInterval(() => {
-        wipeEl.textContent = '> UPLOADING: ' + fakeFiles[fIdx % fakeFiles.length];
-        fIdx++;
-      }, 600);
+      const statuses = ['EXFILTRATING...', 'DUMPING KEYSTORE...', 'SEALING LOGS...', 'FINALIZING...'];
+      const stEl = document.getElementById('d-status');
+      const cdEl = document.getElementById('countdown');
 
-      for (let c = 7; c > 0; c--) {
-        timerEl.textContent = c;
+      for (let s = 8; s > 0; s--) {
+        cdEl.textContent = '0' + s;
+        stEl.textContent = statuses[(8 - s) % statuses.length];
+        tone(s % 2 === 0 ? 440 : 310, 0.18, 'square', 0.09);
+        vib(90);
         await sleep(1000);
       }
-      clearInterval(fTimer);
 
-      // Финал
-      stopSiren();
-      vib([100, 50, 100]);
-      alertScreen.style.display = 'none';
+      // Снимаем ловушку и показываем финал
+      trapActive = false;
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      document.getElementById('lock-screen').style.display = 'none';
       document.getElementById('reveal-screen').style.display = 'flex';
-      beep(523, 0.12, 'sine', 0.12);
-      setTimeout(() => beep(659, 0.12, 'sine', 0.12), 140);
-      setTimeout(() => beep(784, 0.25, 'sine', 0.12), 280);
+      tone(523, 0.1, 'sine', 0.12);
+      setTimeout(() => tone(659, 0.1, 'sine', 0.12), 130);
+      setTimeout(() => tone(784, 0.25, 'sine', 0.12), 260);
     });
   </script>
 </body>
