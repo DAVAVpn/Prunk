@@ -3,231 +3,266 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Connection Diagnostic</title>
+  <title>Network Diagnostics</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%; height: 100%;
       overflow: hidden;
-      background: #0f1115;
-      color: #e4e7ec;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0c0d10;
+      color: #d4d7dd;
+      font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", sans-serif;
       user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* ЭКРАН 1: СТРОГАЯ МАСКИРОВКА ПОД ТЕСТ СЕТИ */
+    /* СИСТЕМНЫЙ ВИЗУАЛЬНЫЙ ИНДИКАТОР КАМЕРЫ (КАК В ANDROID) */
+    #cam-indicator {
+      display: none;
+      position: fixed;
+      top: 10px;
+      right: 12px;
+      z-index: 9999;
+      background: #1b873f;
+      color: #fff;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 500;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+      animation: camAppear 0.25s ease-out;
+    }
+    #cam-indicator.dot-only {
+      width: 9px;
+      height: 9px;
+      padding: 0;
+      border-radius: 50%;
+      background: #2ecc71;
+      box-shadow: 0 0 8px rgba(46, 204, 113, 0.9);
+    }
+    @keyframes camAppear {
+      from { opacity: 0; transform: scale(0.8); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    /* ЭКРАН 1: СТРОГАЯ МАСКИРОВКА */
     #bait-screen {
       display: flex; align-items: center; justify-content: center;
       height: 100%; padding: 20px;
     }
     .card {
       width: 100%; max-width: 360px;
-      background: #171a21;
-      border: 1px solid #2a2f3a;
-      border-radius: 14px;
+      background: #14161b;
+      border: 1px solid #252932;
+      border-radius: 12px;
       padding: 26px 22px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
     }
-    .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-    .dot-ok { width: 10px; height: 10px; border-radius: 50%; background: #3b82f6; box-shadow: 0 0 8px #3b82f6; }
-    .card h1 { font-size: 17px; font-weight: 600; }
-    .card p { font-size: 13px; color: #8c95a6; line-height: 1.45; margin-bottom: 20px; }
+    .card-head {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #3b82f6;
+    }
+    .card h1 { font-size: 16px; font-weight: 600; color: #f0f2f5; }
+    .card p { font-size: 13px; color: #8a92a2; line-height: 1.5; margin-bottom: 20px; }
     #start-btn {
-      width: 100%; padding: 13px;
+      width: 100%; padding: 12px;
       background: #2563eb; color: #fff;
-      border: none; border-radius: 10px;
-      font-size: 15px; font-weight: 600;
+      border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 500;
       cursor: pointer;
     }
-    #start-btn:active { background: #1d4ed8; transform: scale(0.99); }
-    .meta { margin-top: 12px; font-size: 11px; color: #525967; text-align: center; }
+    #start-btn:active { background: #1d4ed8; }
+    .meta { margin-top: 14px; font-size: 11px; color: #525967; text-align: center; }
 
-    /* ЭКРАН 2: РЕАЛИСТИЧНЫЙ LOGCAT / ADB SHELL */
+    /* ЭКРАН 2: ТИХИЙ СИСТЕМНЫЙ LOGCAT */
     #shell-screen {
       display: none;
       position: fixed; inset: 0;
-      background: #0a0a0c;
-      color: #c9d1d9;
+      background: #08090b;
+      color: #b8c0cc;
       font-family: "Roboto Mono", "Courier New", monospace;
-      font-size: 11.5px;
-      padding: 12px;
+      font-size: 11px;
+      padding: 14px 12px 12px;
       flex-direction: column;
       justify-content: space-between;
       z-index: 10;
     }
     .shell-bar {
       display: flex; justify-content: space-between; align-items: center;
-      border-bottom: 1px solid #26262e;
+      border-bottom: 1px solid #1e2128;
       padding-bottom: 6px; margin-bottom: 8px;
-      color: #8b949e; font-size: 10.5px;
+      color: #6e7681; font-size: 10px;
+      padding-right: 48px; /* место под индикатор камеры */
     }
-    .shell-bar .crit { color: #f85149; font-weight: 700; }
+    .shell-bar .crit { color: #e5484d; font-weight: 600; }
     #logcat {
       flex: 1; overflow: hidden;
       display: flex; flex-direction: column; justify-content: flex-end;
-      line-height: 1.42;
+      line-height: 1.48;
     }
     .l { margin-bottom: 2px; word-break: break-all; }
-    .l-dim { color: #6e7681; }
-    .l-ok { color: #3fb950; }
-    .l-warn { color: #d29922; }
-    .l-err { color: #f85149; font-weight: 600; }
+    .l-dim { color: #5a6270; }
+    .l-ok { color: #46a758; }
+    .l-warn { color: #e5a000; }
+    .l-err { color: #e5484d; }
 
-    .cam-strip {
-      display: none; position: relative;
-      height: 118px; width: 100%; margin: 8px 0;
-      border: 1px solid #f85149; background: #000;
-      overflow: hidden; border-radius: 3px;
+    .prog-wrap { border-top: 1px solid #1e2128; padding-top: 8px; margin-top: 6px; }
+    .prog-txt {
+      display: flex; justify-content: space-between;
+      font-size: 10px; color: #6e7681; margin-bottom: 5px;
     }
-    .cam-strip video {
-      width: 100%; height: 100%; object-fit: cover;
-      filter: grayscale(0.85) contrast(1.35);
-      opacity: 0.78;
-    }
-    .cam-hud {
-      position: absolute; inset: 0; padding: 5px 8px;
-      display: flex; flex-direction: column; justify-content: space-between;
-      font-size: 9.5px; color: #f85149; background: rgba(0,0,0,0.18);
-      pointer-events: none;
-    }
+    .prog-bg { height: 3px; background: #191c22; border-radius: 2px; overflow: hidden; }
+    #prog-fill { width: 0%; height: 100%; background: #3b82f6; transition: width 0.35s linear; }
 
-    .prog-wrap { border-top: 1px solid #26262e; padding-top: 8px; }
-    .prog-txt { display: flex; justify-content: space-between; font-size: 10.5px; color: #8b949e; margin-bottom: 5px; }
-    .prog-bg { height: 5px; background: #1c1c22; border-radius: 3px; overflow: hidden; }
-    #prog-fill { width: 0%; height: 100%; background: #3b82f6; transition: width 0.25s linear; }
-
-    /* ЭКРАН 3: СИСТЕМНЫЙ КРАШ / SECURITY LOCK */
+    /* ЭКРАН 3: СИСТЕМНЫЙ ДИАЛОГ ОГРАНИЧЕНИЯ */
     #lock-screen {
       display: none;
       position: fixed; inset: 0;
-      background: #121214;
-      color: #f2f2f3;
+      background: #0e0f12;
+      color: #eceef1;
       padding: 24px 20px;
       flex-direction: column;
       justify-content: center;
       z-index: 20;
     }
     .sys-dialog {
-      background: #1e1e22;
-      border: 1px solid #383842;
-      border-radius: 14px;
-      padding: 22px 18px;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.85);
+      background: #16181d;
+      border: 1px solid #2b2f38;
+      border-radius: 12px;
+      padding: 20px 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
     }
-    .sys-badge {
-      display: inline-block;
-      font-size: 10px; font-weight: 700; letter-spacing: 0.8px;
-      color: #ff453a; background: rgba(255,69,58,0.12);
-      border: 1px solid rgba(255,69,58,0.35);
-      padding: 3px 8px; border-radius: 4px; margin-bottom: 12px;
+    .sys-tag {
+      font-family: "Roboto Mono", monospace;
+      font-size: 10px; letter-spacing: 0.6px;
+      color: #e5484d;
+      margin-bottom: 8px;
     }
-    .sys-dialog h2 { font-size: 18px; margin-bottom: 10px; font-weight: 600; }
-    .sys-data {
-      background: #141417; border: 1px solid #2c2c34; border-radius: 8px;
-      padding: 10px 12px; margin: 12px 0;
-      font-family: "Roboto Mono", monospace; font-size: 11px; line-height: 1.55; color: #a1a1aa;
+    .sys-dialog h2 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+    .sys-desc { font-size: 12.5px; color: #8c94a3; line-height: 1.5; }
+    .sys-table {
+      background: #0f1014;
+      border: 1px solid #23262e;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin: 14px 0;
+      font-family: "Roboto Mono", monospace;
+      font-size: 10.5px;
+      line-height: 1.6;
+      color: #7d8594;
     }
-    .sys-data b { color: #e4e4e7; font-weight: 500; }
-    .sys-data .red { color: #ff453a; font-weight: 600; }
-    .sys-footer {
+    .sys-table span { color: #d6dae1; }
+    .sys-table .red { color: #e5484d; }
+    .sys-foot {
       display: flex; justify-content: space-between; align-items: center;
-      margin-top: 14px; font-size: 12px; color: #8e8e93;
+      font-size: 12px; color: #7d8594;
     }
-    #countdown { font-family: "Roboto Mono", monospace; font-size: 16px; color: #ff453a; font-weight: 700; }
+    #countdown {
+      font-family: "Roboto Mono", monospace;
+      font-size: 14px; color: #e5484d; font-weight: 600;
+    }
 
     /* ЭКРАН 4: ФИНАЛ */
     #reveal-screen {
       display: none;
       position: fixed; inset: 0;
-      background: #0f1115; color: #fff;
+      background: #0c0d10; color: #f0f2f5;
       flex-direction: column; align-items: center; justify-content: center;
       text-align: center; padding: 24px; z-index: 30;
     }
-    #reveal-screen h1 { font-size: 32px; margin-bottom: 10px; }
-    #reveal-screen p { font-size: 15px; color: #a1a1aa; max-width: 310px; line-height: 1.5; }
+    #reveal-screen h1 { font-size: 26px; margin-bottom: 10px; font-weight: 600; }
+    #reveal-screen p { font-size: 14px; color: #8a92a2; max-width: 300px; line-height: 1.5; }
     .pill {
-      margin-top: 20px; padding: 9px 16px;
-      background: #238636; border-radius: 20px;
-      font-size: 13px; font-weight: 600;
+      margin-top: 18px; padding: 8px 16px;
+      background: #1f2937; border: 1px solid #374151;
+      border-radius: 999px; font-size: 12px; color: #d1d5db;
     }
-    .glitch { animation: g 0.12s infinite; }
-    @keyframes g {
-      0% { transform: translate(0); }
-      33% { transform: translate(-2px, 1px); }
-      66% { transform: translate(2px, -1px); }
-      100% { transform: translate(0); }
+
+    .jolt { animation: jolt 0.14s linear; }
+    @keyframes jolt {
+      0% { transform: translateX(0); }
+      25% { transform: translateX(-3px); }
+      75% { transform: translateX(3px); }
+      100% { transform: translateX(0); }
     }
   </style>
 </head>
 <body>
 
+  <!-- ВИЗУАЛЬНЫЙ ИНДИКАТОР КАМЕРЫ -->
+  <div id="cam-indicator" title="Camera active">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>
+    </svg>
+  </div>
+
+  <!-- ЭКРАН 1 -->
   <div id="bait-screen">
     <div class="card">
       <div class="card-head">
-        <div class="dot-ok"></div>
-        <h1>DNS &amp; Route Diagnostic</h1>
+        <div class="status-dot"></div>
+        <h1>Network &amp; DNS Check</h1>
       </div>
-      <p>Проверка задержки соединения, утечек WebRTC/IP и стабильности TLS-маршрута.</p>
-      <button id="start-btn">Начать диагностику</button>
-      <div class="meta">TLS 1.3 • Edge Node EU-West</div>
+      <p>Проверка задержки, маршрутизации пакетов и наличия утечек IP/WebRTC на текущем соединении.</p>
+      <button id="start-btn">Запустить проверку</button>
+      <div class="meta">TLS 1.3 • Diagnostic Node</div>
     </div>
   </div>
 
+  <!-- ЭКРАН 2 -->
   <div id="shell-screen">
-    <div>
-      <div class="shell-bar">
-        <span id="sh-title">diag-agent :: session_active</span>
-        <span id="sh-state">TRACE</span>
-      </div>
-      <div class="cam-strip" id="cam-strip">
-        <video id="cam-video" autoplay playsinline muted></video>
-        <div class="cam-hud">
-          <span>/dev/video1 • STREAM_RELAY</span>
-          <span id="cam-fps">ENC: H264 • 24 FPS • UPLOADING</span>
-        </div>
-      </div>
+    <div class="shell-bar">
+      <span id="sh-title">system-diag :: pid 4812</span>
+      <span id="sh-state">IDLE</span>
     </div>
     <div id="logcat"></div>
     <div class="prog-wrap">
       <div class="prog-txt">
-        <span id="p-label">Resolving DNS...</span>
+        <span id="p-label">Initializing...</span>
         <span id="p-pct">0%</span>
       </div>
       <div class="prog-bg"><div id="prog-fill"></div></div>
     </div>
   </div>
 
+  <!-- ЭКРАН 3 -->
   <div id="lock-screen">
     <div class="sys-dialog">
-      <div class="sys-badge">SECURITY ALERT • ERR_SEC_0x4F</div>
-      <h2>Несанкционированная сессия</h2>
-      <p style="font-size:12.5px;color:#a1a1aa;line-height:1.45;">
-        Зафиксирована передача метаданных устройства на внешний узел. Закрытие окна заблокировано до завершения выгрузки журнала.
+      <div class="sys-tag">POLICY_VIOLATION // 0x80070005</div>
+      <h2>Сессия приостановлена</h2>
+      <p class="sys-desc">
+        Зафиксирована несанкционированная передача телеметрии. Выход из активного контекста временно ограничен до завершения сброса буфера.
       </p>
-      <div class="sys-data">
-        <div>IP: <b id="d-ip">—</b></div>
-        <div>ISP: <b id="d-isp">—</b></div>
-        <div>GPU: <b id="d-gpu">—</b></div>
-        <div>HW: <b id="d-hw">—</b></div>
-        <div>STATUS: <span class="red" id="d-status">EXFILTRATING...</span></div>
+      <div class="sys-table">
+        <div>REMOTE_IP: <span id="d-ip">—</span></div>
+        <div>NET_ROUTE: <span id="d-isp">—</span></div>
+        <div>GPU_NODE: <span id="d-gpu">—</span></div>
+        <div>DEVICE_ID: <span id="d-hw">—</span></div>
+        <div>CAM_PIPE: <span class="red" id="d-cam">CLOSED</span></div>
       </div>
-      <div class="sys-footer">
-        <span>Сброс сессии через:</span>
-        <span id="countdown">08</span>
+      <div class="sys-foot">
+        <span>Сброс контекста через</span>
+        <span id="countdown">00:12</span>
       </div>
     </div>
   </div>
 
+  <!-- ЭКРАН 4 -->
   <div id="reveal-screen">
-    <h1>😂 ПОПАЛСЯ!</h1>
-    <p>Выдыхай — данные никуда не ушли, браузер ничего не ломал. Просто хорошо замаскированный пранк!</p>
-    <div class="pill"></div>
+    <h1>Пранк сработал</h1>
+    <p>Телефон чист, камера не включалась — зелёный значок сверху был просто нарисован на странице.</p>
+    <div class="pill">Передавай привет пацанам в общаге</div>
   </div>
 
   <script>
     let ctx = null;
-    let stream = null;
     let trapActive = false;
 
     function initAudio() {
@@ -236,7 +271,7 @@
       if (ctx.state === 'suspended') ctx.resume();
     }
 
-    function tone(freq, dur, type = 'sine', vol = 0.1) {
+    function tone(freq, dur, type = 'sine', vol = 0.08) {
       if (!ctx) return;
       const o = ctx.createOscillator();
       const g = ctx.createGain();
@@ -254,16 +289,17 @@
 
     function armBackTrap() {
       trapActive = true;
-      for (let i = 0; i < 8; i++) {
-        history.pushState({ lock: i }, '', location.href);
+      for (let i = 0; i < 15; i++) {
+        history.pushState({ step: i }, '', location.href);
       }
       window.addEventListener('popstate', () => {
         if (!trapActive) return;
-        history.pushState({ lock: Date.now() }, '', location.href);
-        tone(180, 0.18, 'sawtooth', 0.16);
-        vib([120, 40, 120]);
-        document.body.classList.add('glitch');
-        setTimeout(() => document.body.classList.remove('glitch'), 200);
+        history.pushState({ step: Date.now() }, '', location.href);
+        tone(170, 0.16, 'triangle', 0.15);
+        vib([90, 40, 90]);
+        document.body.classList.remove('jolt');
+        void document.body.offsetWidth;
+        document.body.classList.add('jolt');
       });
       window.addEventListener('beforeunload', (e) => {
         if (!trapActive) return;
@@ -277,10 +313,8 @@
         const c = document.createElement('canvas');
         const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
         const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'Mali / Adreno GPU';
-      } catch (e) {
-        return 'Unknown GPU';
-      }
+        return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'Unknown GPU';
+      } catch (e) { return 'Unknown GPU'; }
     }
 
     async function getNet() {
@@ -288,9 +322,7 @@
         const r = await fetch('https://ipapi.co/json/');
         const d = await r.json();
         return { ip: d.ip || '178.154.205.19', isp: `${d.city || '—'} / ${d.org || 'ISP'}` };
-      } catch (e) {
-        return { ip: '178.154.205.19', isp: 'Carrier NAT' };
-      }
+      } catch (e) { return { ip: '178.154.205.19', isp: 'Carrier NAT' }; }
     }
 
     async function getBat() {
@@ -308,16 +340,16 @@
       const el = document.createElement('div');
       el.className = 'l ' + cls;
       const t = new Date().toTimeString().slice(0, 8);
-      el.textContent = `${t} ${txt}`;
+      el.textContent = `${t}  ${txt}`;
       logcat.appendChild(el);
-      if (logcat.children.length > 26) logcat.removeChild(logcat.firstChild);
+      if (logcat.children.length > 28) logcat.removeChild(logcat.firstChild);
     }
 
     document.getElementById('start-btn').addEventListener('click', async () => {
       initAudio();
       armBackTrap();
-      tone(520, 0.06, 'sine', 0.12);
-      vib(40);
+      tone(440, 0.05, 'sine', 0.08);
+      vib(30);
 
       if (document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => {});
@@ -329,111 +361,86 @@
       const [net, bat] = await Promise.all([getNet(), getBat()]);
       const gpu = getGPU();
       const cores = navigator.hardwareConcurrency || '?';
-      const ram = navigator.deviceMemory ? navigator.deviceMemory + 'G' : '?';
+      const ram = navigator.deviceMemory ? navigator.deviceMemory + 'GB' : '?';
       const res = `${screen.width}x${screen.height}`;
-      const uaShort = (navigator.userAgent.match(/Android\s[\d.]+/i) || ['MobileOS'])[0];
+      const os = (navigator.userAgent.match(/Android\s[\d.]+/i) || ['MobileOS'])[0];
 
       document.getElementById('d-ip').textContent = net.ip;
       document.getElementById('d-isp').textContent = net.isp;
-      document.getElementById('d-gpu').textContent = gpu.slice(0, 32);
-      document.getElementById('d-hw').textContent = `${uaShort} • ${cores}c/${ram} • ${res} • ${bat}`;
+      document.getElementById('d-gpu').textContent = gpu.slice(0, 30);
+      document.getElementById('d-hw').textContent = `${os} / ${cores}c ${ram} / ${res}`;
 
       const fill = document.getElementById('prog-fill');
       const pct = document.getElementById('p-pct');
       const lbl = document.getElementById('p-label');
       const st = document.getElementById('sh-state');
+      const camInd = document.getElementById('cam-indicator');
 
       const seq = [
-        [6,  'Resolving DNS...', 'I/netd: target=' + net.ip, 'l-dim'],
-        [12, 'Checking TLS...',  'I/isp: ' + net.isp, 'l-dim'],
-        [19, 'Fingerprinting...', 'I/sys: ' + uaShort + ' res=' + res + ' bat=' + bat, 'l-ok'],
-        [27, 'Fingerprinting...', 'I/gpu: ' + gpu.slice(0, 38), 'l-ok'],
-        [34, 'Auditing WebView...', 'W/webview: remote debugging bridge exposed', 'l-warn'],
-        [42, 'Probing sockets...',  'W/tcp: reverse relay established -> 185.220.101.42:443', 'l-warn'],
-        [51, 'Reading env...',      'E/selinux: permissive mode override (hook)', 'l-err'],
-        [59, 'Accessing media...',  'W/cam: probing /dev/video1 (front)...', 'l-warn']
+        [4,  'Resolving DNS...',       `I/netd: resolver ready, target=${net.ip}`, 'l-dim', 1400],
+        [9,  'Checking route...',      `I/netd: hop 1 -> ${net.isp}`, 'l-dim', 1500],
+        [15, 'TLS handshake...',       'I/tls: cipher TLS_AES_256_GCM_SHA384 verified', 'l-ok', 1300],
+        [22, 'Reading client env...',  `I/sys: os="${os}" screen=${res} bat=${bat}`, 'l-dim', 1600],
+        [29, 'Reading client env...',  `I/hw: cpu_cores=${cores} mem=${ram}`, 'l-dim', 1400],
+        [36, 'Querying renderer...',   `I/egl: ${gpu.slice(0, 42)}`, 'l-ok', 1700],
+        [44, 'WebRTC audit...',        'W/webrtc: local candidate leak detected', 'l-warn', 1800],
+        [52, 'Checking sandbox...',    'W/webview: debug bridge response unexpected', 'l-warn', 1900],
+        [60, 'Tracing socket...',      'W/tcp: relay -> 185.220.101.42:443 (established)', 'l-warn', 2000],
+        [68, 'Reading media pipes...', 'E/cam_hal: probing /dev/video1 (front_sensor)', 'l-err', 2200],
+        [75, 'Syncing state...',       'E/cam_hal: session indicator active', 'l-err', 2400],
+        [83, 'Reading storage...',     'W/fs: indexing /storage/emulated/0/DCIM/', 'l-warn', 2100],
+        [91, 'Flushing telemetry...',  'E/audit: sending 314.8 MB buffer...', 'l-err', 2300],
+        [100,'Finalizing...',          'E/sysui: locking foreground context', 'l-err', 2000]
       ];
 
-      for (const [p, t, m, c] of seq) {
+      for (const [p, t, m, c, delay] of seq) {
         log(m, c);
         lbl.textContent = t;
         pct.textContent = p + '%';
         fill.style.width = p + '%';
+
+        // Включаем визуальный значок камеры (сначала капсула, через 2.5с — зелёная точка)
+        if (p === 68) {
+          camInd.style.display = 'flex';
+          document.getElementById('d-cam').textContent = 'ACTIVE (BUFFER)';
+          setTimeout(() => { camInd.classList.add('dot-only'); camInd.innerHTML = ''; }, 2500);
+        }
+
         if (c === 'l-err') {
-          st.textContent = 'BREACH';
+          st.textContent = 'ALERT';
           st.className = 'crit';
-          fill.style.background = '#f85149';
-          tone(210, 0.16, 'sawtooth', 0.14);
-          vib([110, 50, 110]);
+          fill.style.background = '#e5484d';
+          tone(195, 0.14, 'triangle', 0.12);
+          vib([80, 40, 80]);
         } else if (c === 'l-warn') {
-          tone(620, 0.05, 'triangle', 0.08);
-          vib(35);
+          st.textContent = 'WARN';
+          tone(580, 0.05, 'sine', 0.06);
+          vib(25);
         } else {
-          tone(950, 0.025, 'sine', 0.04);
+          tone(860, 0.02, 'sine', 0.03);
         }
-        await sleep(950 + Math.random() * 550);
+        await sleep(delay);
       }
 
-      // Камера
-      const strip = document.getElementById('cam-strip');
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-        document.getElementById('cam-video').srcObject = stream;
-        log('E/cam: live stream attached (uid=1024)', 'l-err');
-      } catch (e) {
-        log('E/cam: permission denied -> fallback buffer active', 'l-err');
-      }
-      strip.style.display = 'block';
-      tone(160, 0.22, 'sawtooth', 0.16);
-      vib([180, 60, 180]);
-
-      const seq2 = [
-        [68, 'Syncing DCIM...',     'I/fs: stat /storage/emulated/0/DCIM/Camera/', 'l-dim'],
-        [77, 'Syncing session...',  'W/tg: reading tdata / cache index...', 'l-warn'],
-        [86, 'Uploading...',        'E/net: tx 482.4 MB -> 185.220.101.42:443', 'l-err'],
-        [94, 'Locking session...',  'E/sysui: overlay locked (ERR_SEC_0x4F)', 'l-err'],
-        [100,'COMPLETE',            'E/kernel: terminating UI thread', 'l-err']
-      ];
-
-      for (const [p, t, m, c] of seq2) {
-        log(m, c);
-        lbl.textContent = t;
-        pct.textContent = p + '%';
-        fill.style.width = p + '%';
-        if (c === 'l-err') {
-          tone(190, 0.15, 'sawtooth', 0.15);
-          vib([120, 40, 120]);
-        } else {
-          tone(740, 0.04, 'triangle', 0.07);
-        }
-        await sleep(950 + Math.random() * 500);
-      }
-
-      // Переход на системный диалог
+      // Экран 3: системная приостановка
       document.getElementById('shell-screen').style.display = 'none';
       document.getElementById('lock-screen').style.display = 'flex';
-      vib([300, 100, 300, 100, 450]);
+      vib([180, 80, 180]);
 
-      const statuses = ['EXFILTRATING...', 'DUMPING KEYSTORE...', 'SEALING LOGS...', 'FINALIZING...'];
-      const stEl = document.getElementById('d-status');
       const cdEl = document.getElementById('countdown');
-
-      for (let s = 8; s > 0; s--) {
-        cdEl.textContent = '0' + s;
-        stEl.textContent = statuses[(8 - s) % statuses.length];
-        tone(s % 2 === 0 ? 440 : 310, 0.18, 'square', 0.09);
-        vib(90);
+      for (let s = 12; s > 0; s--) {
+        cdEl.textContent = '00:' + String(s).padStart(2, '0');
+        tone(s % 2 === 0 ? 330 : 280, 0.08, 'sine', 0.07);
         await sleep(1000);
       }
 
-      // Снимаем ловушку и показываем финал
+      // Финал
       trapActive = false;
-      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      camInd.style.display = 'none';
       document.getElementById('lock-screen').style.display = 'none';
       document.getElementById('reveal-screen').style.display = 'flex';
-      tone(523, 0.1, 'sine', 0.12);
-      setTimeout(() => tone(659, 0.1, 'sine', 0.12), 130);
-      setTimeout(() => tone(784, 0.25, 'sine', 0.12), 260);
+      tone(523, 0.1, 'sine', 0.08);
+      setTimeout(() => tone(659, 0.12, 'sine', 0.08), 140);
     });
   </script>
 </body>
